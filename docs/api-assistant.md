@@ -73,7 +73,7 @@ group: "api"
 
 用量统一为 `input_tokens/output_tokens/cached_input_tokens`：Anthropic 输入包括普通输入、缓存读取和缓存创建；Gemini 输出包括候选输出与思考 token；Responses 使用其 input/output 及缓存输入字段。缺失 usage 不视为免费成功，沿用既有不重复调用与估算结算规则。
 
-平台模型、自备模型、会话、单次聊天请求、自主任务及自动维护均支持可选 `reasoning_effort`（思考强度），可选值为 `""`（跟随模型默认）、`"none"`、`"minimal"`、`"low"`、`"medium"`、`"high"`、`"xhigh"`、`"max"`：`openai_compatible` 映射为顶层 `reasoning_effort`，`openai_responses` 映射为 `reasoning.effort`，`anthropic_messages` 映射为 `thinking`（`disabled` 或受限于 `max_output_tokens` 的 `budget_tokens`），`gemini_generate_content` 映射为 `generationConfig.thinkingConfig.thinkingBudget`。
+平台模型、自备模型、会话、单次聊天请求及自动维护均支持可选 `reasoning_effort`（思考强度），可选值为 `""`（跟随模型默认）、`"none"`、`"minimal"`、`"low"`、`"medium"`、`"high"`、`"xhigh"`、`"max"`：`openai_compatible` 映射为顶层 `reasoning_effort`，`openai_responses` 映射为 `reasoning.effort`，`anthropic_messages` 映射为 `thinking`（`disabled` 或受限于 `max_output_tokens` 的 `budget_tokens`），`gemini_generate_content` 映射为 `generationConfig.thinkingConfig.thinkingBudget`。
 
 ## 问答、后台执行与修改
 
@@ -98,7 +98,7 @@ group: "api"
 
 `background=true` 在校验并封存请求后立即返回 `200`，其中 `status="pending"`，同时服务端在独立后台上下文继续执行（最长 5 分钟），每完成一轮模型或工具调用即实时保存进度到会话 `messages` 与 `chat_requests.response`。会话在后台执行期间携带 `active_request_id`，调用方可通过 `GET /conversations/:id` 读取最新消息与工具调用进度，并通过 `GET /requests/:id` 查询最终状态、用量和 `push_receipts`。
 
-对话新会话默认仅加载 12 个核心检索、外部来源与自主任务工具（含 `assistant_load_tools`）及核心系统提示，需要身份候选查重、工作副本编辑、合并请求协作或版本历史操作时，助手可按需调用 `assistant_load_tools`（支持与只读工具同轮并行调用，纯加载轮次不占用有效工具轮数上限）解锁 `edit`、`pr`、`version` 工具组并在当前会话后续轮次自动保持对应工具与编目规则。修改统一在服务器工作副本中 stage、commit、push；查询工具支持按需筛选字段与语种以节省上下文（`catalog_search` 支持 `fields`；`catalog_get` 支持 `fields`、`locales`、`attribute_keys`、`include_body`；`catalog_relationships` 支持 `classes` 与 `include_entities`；`catalog_definitions` 支持可选 `codes` 与 `locale`；`external_source_query` 支持可选 `source`、`include_raw`、`include_preview`；`catalog_workspace_*` 默认精简重复的快照载荷）。普通账号发起 PR，免审账号可直接合入；不要求来源池、source_refs 或查证记录。工具轮数由站点配置为 1–24（默认 12），每轮最多 8 次工具调用；当工具轮次执行完毕且尚未生成最终文本时，服务端自动追加一轮无工具的总结回合（或根据 `push_receipts` 生成保底变更摘要），输出完整的操作总结与实体链接。达到限制或后续上游失败时，响应仍保留已经发生的提交回执和用量，调用方必须同时检查 `error` 与 `push_receipts`，不能把整轮当作未写入。
+对话新会话默认仅加载 11 个核心工具（含 `assistant_load_tools`）及核心系统提示，需要身份候选查重、工作副本编辑、合并请求协作或版本历史操作时，助手可按需调用 `assistant_load_tools`（支持与只读工具同轮并行调用，纯加载轮次不占用有效工具轮数上限）解锁 `edit`、`pr`、`version` 工具组并在当前会话后续轮次自动保持对应工具与编目规则。修改统一在服务器工作副本中 stage、commit、push；查询工具支持按需筛选字段与语种以节省上下文（`catalog_search` 支持 `fields`；`catalog_get` 支持 `fields`、`locales`、`attribute_keys`、`include_body`；`catalog_relationships` 支持 `classes` 与 `include_entities`；`catalog_definitions` 支持可选 `codes` 与 `locale`；`external_source_query` 支持可选 `source`、`include_raw`、`include_preview`；`catalog_workspace_*` 默认精简重复的快照载荷）。普通账号发起 PR，免审账号可直接合入；不要求来源池、source_refs 或查证记录。工具轮数由站点配置为 1–24（默认 12），每轮最多 8 次工具调用；当工具轮次执行完毕且尚未生成最终文本时，服务端自动追加一轮无工具的总结回合（或根据 `push_receipts` 生成保底变更摘要），输出完整的操作总结与实体链接。达到限制或后续上游失败时，响应仍保留已经发生的提交回执和用量，调用方必须同时检查 `error` 与 `push_receipts`，不能把整轮当作未写入。
 
 `catalog_candidates` 查重工具默认覆盖 `core_title` 规范化匹配（`title_core`），并支持可选布尔参数 `include_approximate`（传入 `titles` 时默认 `true`，召回子串与 `pg_trgm` 近似候选 `title_similar`，显式传 `false` 可关闭）、主分类 `attributes` 冲突检测（`agent_type_mismatch` / `creation_form_mismatch` / `collection_type_mismatch` -> `distinct`）及 `context`。工作副本协议不要求提交 `reviewed_candidate_ids`，但助手与后台 Worker（含 `edit` 子代理）在新建任何实体前必须先调用 `catalog_candidates` 执行近似查重；命中 `reuse` 或 `review` 候选时须结合 `assessment` 并用 `catalog_get` / `catalog_relationships` 核查候选详情与关系，确认是独立实体后再新建。
 
@@ -115,20 +115,7 @@ group: "api"
 | `GET /requests` | 本人请求列表，可按 `status`、`conversation_id` 筛选 |
 | `GET /requests/:id` | 本人单次请求的状态（`pending/completed/failed`）与 `response` |
 
-## 自主探索任务（Planner–Worker）
-
-对话主助手（MainAgent）仅在用户发送消息时按轮运行，用于直接问答或通过 `assistant_mission` 工具查看、创建和调控后台自主任务。大范围目录盘点与补全通过 `/api/assistant/missions`（个人范围）或 `/api/curator/missions`（后台维护范围）运行：规划器（Planner）只维护持久计划并向 Frontier 队列派发 `recon`、`research`、`edit`、`review` 四类 Worker 子代理，不直接调用目录查询或编辑工具；Worker 独立执行并通过 `list_worker_traces`、`get_worker_trace`、`search_worker_traces` 共享已发现的实体 UUID、来源与执行轨迹。
-
-| 方法与路径 | 用途 |
-| --- | --- |
-| `GET /missions` | 分页列出自主任务，可按 `status` 筛选 |
-| `POST /missions` | 创建并启动自主任务（字段：`client_request_id/title/goal/model_id/worker_model_id/reasoning_effort/worker_reasoning_effort/search_provider_id/search_byo_provider_id/budget_credits/max_workers/max_tasks/max_planner_rounds/prefer_pull_request`） |
-| `GET /missions/:id` | 读取任务进度、计划、Planner 轮次与 Frontier 子任务 |
-| `GET /missions/:id/tasks/:task_id` | 读取指定 Worker 子任务的完整消息与工具轨迹 |
-| `GET /missions/:id/planner-runs/:run_id` | 读取指定 Planner 规划轮次的完整轨迹 |
-| `POST /missions/:id/steer` | 在运行或暂停期间补充范围指令（`message`）或调整积分预算（`budget_credits`） |
-| `POST /missions/:id/pause`、`resume`、`stop` | 暂停、恢复或停止任务 |
-| `DELETE /missions/:id` | 删除非运行状态的本人自主任务 |
+`background=true` 仅在后台执行用户本次发送的消息。请求结束后，如需继续，请在同一会话发送下一条消息。管理员布置维护任务使用 `POST /api/curator/tasks`。
 
 ## Token、价格与预算
 
@@ -270,4 +257,4 @@ HTTP 200 且有结果按服务当时费率结算，空结果与明确失败释�
 
 原设置字段保留，`execution` 包含：`child_model_id`（空值跟随主模型）、`reasoning_effort`、`child_reasoning_effort`、`search_provider_id`、`search_byo_provider_id`、`max_children`（1–8）、`allow_reviews`、`auto_merge_reviews`。`model_id` 与 `execution.child_model_id` 均可选择站点模型或管理员本人的 `byo_models`，`execution.search_byo_provider_id` 可选择管理员本人的 `byo_providers`。`billing_owner_id` 由服务器自动绑定实际保存配置的管理员，不能手填冒用。`interval_seconds` 是两轮检查间隔，`max_runs_per_hour` 限制子任务数。平台付费调用受 `monthly_credit_allowance` 约束，纯自备模型加免费或自备搜索可设 0 额度。保存设置不覆盖暂停状态。
 
-主 Agent 只在有到期待办时运行，通过受控工具创建 review/research/repair 子 Agent，消息与父子关系持久保存。审核任务独立保存输入 `review_pr_id`，输出结果仍用 `pull_request_id`；同一 PR 的新冻结 head/version 创建新任务。默认 `auto_merge_reviews=false`，显式开启且模型实际读取差异并高置信批准时，服务器才按任务原始 head/version 校验并合入。服务账号自己的 PR 不会由其审核。重启将未完成尝试标为中断并恢复未完成任务，完成任务不重派，已发生的副本提交先回读恢复。
+管理员指令由主 Agent 通过受控工具派发。自动发现的任务按角色直接派发给 review、research 或 repair，父运行保留 `kind=manager` 和 `detail.automatic=true`，不产生主模型用量，消息和费用记录在子运行中。审核任务独立保存输入 `review_pr_id`，输出结果仍用 `pull_request_id`；同一 PR 的新冻结 head/version 创建新任务。默认 `auto_merge_reviews=false`，显式开启且模型实际读取差异并高置信批准时，服务器才按任务原始 head/version 校验并合入。服务账号自己的 PR 不会由其审核。重启将未完成尝试标为中断并恢复未完成任务，完成任务不重派，已发生的副本提交先回读恢复。
