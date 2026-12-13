@@ -87,14 +87,18 @@ group: "api"
 
 | 端点 | 用途 / 权限 |
 | --- | --- |
-| `GET /api/catalog/shelves`、`/shelves/feed` | 公开规则与求值后的作品 |
+| `GET /api/catalog/shelves`、`/shelves/feed` | 公开规则与求值后的实体 |
 | `GET /api/admin/shelves`、`POST /api/admin/shelves` | 列出或创建货架，需要 `catalog.shelves.manage` |
 | `GET /api/admin/shelves/{id}`、`PUT /api/admin/shelves/{id}`、`DELETE /api/admin/shelves/{id}` | 读取、替换或删除指定货架，需要 `catalog.shelves.manage`；单项读取返回 `data` |
 | `GET /api/catalog/external-databases` | 可用于 external_links 的权威库 |
 | `GET /api/admin/external-databases`、`POST /api/admin/external-databases` | 列出或创建外部库，需要 `catalog.definitions.manage` |
 | `PUT /api/admin/external-databases/{code}`、`DELETE /api/admin/external-databases/{code}` | 替换或删除指定外部库，需要 `catalog.definitions.manage`；字段按 OpenAPI 的 `ExternalDatabase` 与四语名称约束填写 |
 
-货架 query 支持 tags / fields / vocab_terms / relations：条件间 AND，同数组内 OR（内置音乐、动画、影视、小说、游戏等系统货架默认按 `vocab_terms.creation_form` 求值）。空 query 收录全部 active Work。sort 为 `updated`、`created` 或 `title`；名称需四语。
+系统货架和个人分区共用 `query`。它支持 `kinds`、`tags`、`fields`、`vocab_terms` 和 `relations`。条件之间取交集，同一数组内取并集。只返回 active 实体。排序 `sort` 可选 `updated`、`created` 或 `title`，系统货架名称需四语。
+
+- `kinds` 使用 `GET /api/catalog/definitions` 中的实体种类编码。省略或传空数组时只选 `work`。未知编码返回 `invalid_kind`。
+- 例如，`{"kinds":["expression","track"]}` 同时收录内容表达和收录位置。只想看这两类时，请移除作品专用的 `creation_form` 条件。
+- 默认音乐区按 `vocab_terms.creation_form` 收录 `original_album`、`doujin_album`、`compilation_album`、`soundtrack` 和 `ep`。已有个人覆盖可以在首页恢复预设。
 
 权威库登记决定编号与外链是否可用，不自动产生查询适配器。实际可查询来源由 `GET /api/external-sources` 提供，见[新建与编辑](/api-edit)。
 
