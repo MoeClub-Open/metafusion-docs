@@ -113,6 +113,8 @@ group: "api"
 
 `GET /api/catalog/shelves/feed` 的 `per_shelf` 默认 12、上限 100。登录请求按偏好求值，每条 shelf 的 source 为 system 或 custom。个人覆盖系统货架仍标记 system。
 
+单个分区翻页使用 `GET /api/catalog/shelves/feed?slug=music&per_shelf=35&offset=35`。`slug` 指向应用个人偏好后的可见分区，未知或隐藏时返回 404。`offset` 只能与 `slug` 同用，范围 0 至 2147483647。响应 `items` 仅含该分区，顶层回显 `offset`（含 0），分区 `total` 为筛选后的完整总数。重复参数、非法范围或空标识返回 400。预设只写入新库，管理员删除的分区不会在重新播种时恢复。
+
 ## 目录限流策略
 
 `GET|PUT /api/admin/rate-limits` 需要 `catalog.definitions.manage`，读取 `{policy, etag, updated_at}`。

@@ -58,7 +58,7 @@ MetaFusion 借用 IFLA LRM 的分层思想，并以九类固定实体、收录�
 | `work` | `attributes.creation_form`（enum `creation_form`）、`former_names`、`attribute_history` | 见下表 `creation_form` 词项；只保存跨市场共用的作品身份与创作/开发关系 |
 | `content_unit` | `attributes.entry_role`（enum `entry_role`）、`former_names`、`attribute_history` | `main`（本篇）、`opening`（片头曲）、`ending`（片尾曲）、`trailer`（预告 / 宣传）、`extra`（其它附加）、`other`（其它） |
 | `expression` | `attributes.version_label`（text）、`isrc`、`duration`、`language`、`former_names`、`attribute_history` | `version_label` 为自由文本（如录音室版、现场版、伴奏、导演剪辑） |
-| `release` | 正交枚举维度 + `release_status` + `publisher` / `operator`（`entity -> agent`）+ `former_names` / `attribute_history` | `edition_type`：`standard`、`limited`、`deluxe`、`boxset`<br>`edition_batch`：`regular`、`first_press`、`reissue`、`reprint`<br>`distribution_channel`：`mixed`、`physical`、`digital`、`web`<br>`release_status`：`announced`、`testing`、`released`、`operating`、`suspended`、`service_ended`、`discontinued`<br>`packaging`：`standard`、`jewel`、`slipcase`、`box`、`boxset`、`digipak`<br>多发行商/运营商或主体更替配合 `published_by` / `operated_by` 关系记录 |
+| `release` | 正交枚举维度 + `release_status`+ `former_names` / `attribute_history` | `edition_type`：`standard`、`limited`、`deluxe`、`boxset`<br>`edition_batch`：`regular`、`first_press`、`reissue`、`reprint`<br>`distribution_channel`：`mixed`、`physical`、`digital`、`web`<br>`release_status`：`announced`、`testing`、`released`、`operating`、`suspended`、`service_ended`、`discontinued`<br>`packaging`：`standard`、`jewel`、`slipcase`、`box`、`boxset`、`digipak`<br>发行与运营主体统一用 `published_by` / `operated_by` 关系记录 |
 | `medium` | `attributes.format`（enum `format`）+ `attributes.role`、`former_names`、`attribute_history` | `format`：`cd`、`bd`、`uhd_bd`、`dvd`、`vinyl`、`sacd`、`cassette`、`paper`、`digital`、`web` |
 | `track` | `attributes.role` + `Track.contents[]`、`former_names`、`attribute_history` | `role` 取内容用途词表，实际收录表达写入 `contents[]` |
 | `event` | `attributes.event_type`（enum `event_type`）、`venue`、`location`、`cancelled`、`target_ids`、`related_assets`、`former_names`、`attribute_history` | 活动与里程碑词项：`concert`、`tour`、`festival`、`convention`、`stage`、`broadcast_event`、`award`、`exhibition` 及 `announcement`、`testing`、`official_release`、`version_update`、`visual_change`、`rename`、`publisher_change`、`operator_change`、`service_end`、`service_resume`、`major_event`；单实体节点可写内嵌 `events[]`（`event_kind` 取 `embedded_event_kind`） |
@@ -136,14 +136,14 @@ Track 的 `contents[]` 是实际收录的权威来源：
 
 ### 署名组 `credits`（19 条，`counts_as_credit=true`）
 
-署名边界硬规：`created_by` **仅限原作者、原案、著作人**，严禁用于动画公司、社团、游戏厂商或厂牌；研发团队挂 `developed_by`；制作公司、委员会、制片人、同人社团、原作出品方使用 `produced_by`；特定地区或版本的发行商、运营商挂对应 `release` 的 `published_by` / `operated_by`（并维护主字段 `publisher` / `operator`），不混入 `work.produced_by`；`credit_for` 仅在其余 18 条专用关系均不适用时作兜底，必须填 `credit_role` 原文，严禁与专用署名关系对同一职责重复建边。
+署名边界硬规：`created_by` **仅限原作者、原案、著作人**，严禁用于动画公司、社团、游戏厂商或厂牌；研发团队挂 `developed_by`；制作公司、委员会、制片人、同人社团、原作出品方使用 `produced_by`；特定地区或版本的发行商、运营商挂对应 `release` 的 `published_by` / `operated_by`，不混入 `work.produced_by`；`credit_for` 仅在其余 18 条专用关系均不适用时作兜底，必须填 `credit_role` 原文，严禁与专用署名关系对同一职责重复建边。
 
 | 关系码 | 正向 ↔ 反向名称 | `source_kinds -> target_kinds` | 适用边界与属性约定 |
 | --- | --- | --- | --- |
 | `created_by` | 原作 / 作者 ↔ 原作 / 著作 | `work\|content_unit\|expression\|release -> agent` | **仅限原作者、原案、著作人**；严禁用于动画制作公司、同人社团、游戏厂商或唱片厂牌 |
 | `produced_by` | 制作 / 出品 ↔ 制作了 | `work\|content_unit\|expression\|release\|event -> agent` | 动画制作公司（`アニメーション制作`）、出品/制作委员会、制片人（`プロデューサー`）、音乐制作人、活动主办、同人社团（`サークル`）、游戏品牌/出品方；原始职衔写 `credit_role`，特定市场发行/运营不挂 `work.produced_by` |
-| `published_by` | 发行商 ↔ 发行了 | `release -> agent` | 发行版的出版商、联合发行商或历史发行主体；配合 `valid_from`/`valid_to`/`region`/`platform`/`channel` 记录更替，主发行商同步填 `Release.attributes.publisher` |
-| `operated_by` | 运营商 ↔ 运营了 | `release -> agent` | 在线服务或地区版本的运营主体及运营权移交；配合 `valid_from`/`valid_to`/`region`/`platform`/`channel` 记录区间，主运营商同步填 `Release.attributes.operator` |
+| `published_by` | 发行商 ↔ 发行了 | `release -> agent` | 发行版的出版商、联合发行商或历史发行主体；配合 `valid_from`/`valid_to`/`region`/`platform`/`channel` 记录更替 |
+| `operated_by` | 运营商 ↔ 运营了 | `release -> agent` | 在线服务或地区版本的运营主体及运营权移交；配合 `valid_from`/`valid_to`/`region`/`platform`/`channel` 记录区间 |
 | `directed_by` | 导演 ↔ 执导了 | `work\|content_unit\|expression\|event -> agent` | 总导演、导演/监督、舞台演出；分集演出无专用码时走 `credit_for` |
 | `written_by` | 编剧 ↔ 编写了 | `work\|content_unit\|expression\|event -> agent` | 系列构成、脚本、剧本 |
 | `composed_by` | 作曲者 ↔ 作曲了 | `work\|content_unit\|expression -> agent` | 作曲、剧伴音乐作曲 |

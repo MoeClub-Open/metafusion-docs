@@ -126,7 +126,7 @@ GET /api/catalog/entities?kind=release&field=subject_attributes.seq&value=1
 - **近似题名召回（`include_approximate: true` -> `title_similar`）**：显式传 `include_approximate: true` 时，基于 `core_title` 额外召回子串包含与 `pg_trgm`（`word_similarity >= 0.6`）近似候选，命中记入 `matched_fields: ["title_similar"]`，无冲突时 `recommended_action: "review"`。
 - **主分类冲突（`conflicts` -> `distinct`）**：当请求 `attributes` 传入主分类字段（`agent_type`、`creation_form`、`collection_type`、`event_type`）且候选实体该字段也非空但值不同时，`assessment.conflicts` 记录 `agent_type_mismatch`、`creation_form_mismatch`、`collection_type_mismatch` 或 `event_type_mismatch`（`context_summary` 同时回显候选的主分类值），并将 `recommended_action` 设为 `"distinct"`（如区分同名 `song` 与 `original_album`）。
 
-可选 `context`（`creator`、`performer`、`label` 为主体 UUID 数组，`catalog_number` 为品番字符串数组，每项最多 20 个）仅用于计算置信度与排序，**从不缩减候选集**——同名但不同作者或厂牌的实体仍会返回。每条命中附带参考评估 `assessment: {matched_fields, conflicts?, context_summary?, confidence, recommended_action}`，`recommended_action` 取 `reuse` / `review` / `distinct`，仅供辅助判断，服务端不会自动合并。
+可选 `context`（`creator`、`performer`、`label` 为主体 UUID 数组，`catalog_number` 为品番字符串数组，每项最多 20 个）仅用于计算置信度与排序，**从不缩减候选集**——同名但不同作者或厂牌的实体仍会返回。发行版的 `context.label` 匹配 `published_by` 指向的主体，联合发行可匹配多方。每条命中附带参考评估 `assessment: {matched_fields, conflicts?, context_summary?, confidence, recommended_action}`，`recommended_action` 取 `reuse` / `review` / `distinct`，仅供辅助判断，服务端不会自动合并。
 
 响应包含 `items`、`total`、`complete`、`basis="postgres_repeatable_read"`。每项含 `matched` 原始实体摘要、`canonical` 保留实体摘要及 `assessment`；不能解析时 `canonical=null` 并带 `resolution_error`。摘要不能当作完整的副本编辑文档。
 
@@ -172,6 +172,7 @@ GET /api/catalog/entities/:id/pictures   # 按用途、时间点与发行范围�
 | `GET /api/catalog/entities/:id/compare` | `from`、`to`（均必填）、`region`、`platform`、`release_id` | `{entity_id, from, to, scope, from_snapshot, to_snapshot, field_changes, relation_changes, events_between, entities}` |
 | `GET /api/catalog/entities/:id/pictures` | `role`（如 `app_icon`、`cover_art`、`key_visual`、`logo`）、`at`、`release_id`、`region`、`platform` | `{entity_id, definition_etag, at?, scope, selected_cover?, selected_app_icon?, items}` |
 
+- `publishers`、`operators` 的每一项对应一条发行或运营关系，含 `relation_id` 和 `source_origin=relation`。同一主体分区、分期任职分别保留，地区或平台缺省时继承发行版的范围。没有日期且未结束的职责在已知发行日时从该日算起，`valid_to` 不含结束日，`end_date` 含结束日。比较结果返回完整职责数组，单纯更名或录入时间变化不计作职责更替。
 - **不倒填未知过去**：`as-of` 按 `at` + `scope` 匹配 `former_names`、`attribute_history`（覆盖九类实体的全部动态属性，含 `release_status`）、`external_links`、`published_by` / `operated_by` 及全部语义关系与 `pictures[]`。当目标时间早于实体已知起点或历史区间缺失时，对应状态标为 `unknown`（存在重叠冲突或 `date_precision=disputed` 时标为 `disputed`），绝不将当前值或数据库修订时间冒充历史事实。
 - **主图与图标选择规则**：指定 `at` 时优先选取该时间点与适用范围内有效（`valid_from <= at < valid_to`）的对应用途图片，其次回退 `pinned=true` 置顶项，仍无法确认时返回 `status="unknown"`。当主体为 `work` 时，`as-of` 与 `compare` 同时返回聚合视图及每个关联 `release` 的独立历史状态 `releases[]`。
 
@@ -295,7 +296,7 @@ POST /api/catalog/expressions/details
 - definitions 的字段与规则说明见[动态定义与配置](/api-definitions)。
 - 主体社交账号预设包括 `bilibili_space`（数字 UID）、`weibo`（数字 UID）、`douyin`（个人页 `/user/` 后的 sec_uid）。存量实例需显式执行内容 seed 才能新增预设，使用前先读取实例注册表；不要把个人空间写成 `official_website`。
 - `tags` 支持 `q` 过滤，`limit` 默认 200 上限 500
-- `shelves/feed` 的 `per_shelf` 默认 12、上限 100；登录用户按其首页偏好合并、重排与隐藏，每条 `shelf` 带 `source`（`system` / `custom`）
+- `shelves/feed` 的 `per_shelf` 默认 12、上限 100；登录用户按其首页偏好合并、重排与隐藏，每条 `shelf` 带 `source`（`system` / `custom`）。指定 `slug` 可用 `offset` 翻页，详见[分区规则与分页](/api-definitions)
 - compare 需要 2–6 个实体，越界返回 `compare_requires_two_to_six`。每项使用 `entity`；Release/Medium 的载体树在 `children` 中，每项为 `{medium, tracks}`。
 
 ## 后台条目台账

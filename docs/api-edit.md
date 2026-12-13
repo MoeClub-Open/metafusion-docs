@@ -183,6 +183,7 @@ POST /api/catalog/entities/:id/lifecycle
 
 - 带 `target_id` 为合并：目标必须同 kind、同归属（`work_id` / `release_id` / `medium_id` / `content_unit_id` / `parent_id` 一致）且 `state=active`，否则 `400 invalid_merge_target`
 - 合并后源实体状态置 `merged` 并写入 `redirect_id`，指向它的关系与结构引用会被改写
+- 合并后同一 Track 内不能有冲突的位置或重复的 `(expression_id, locator)` 切片。冲突时返回 `merge_content_conflict`，整笔回滚。相同位置、切片和属性的收录合并保留各条来源。
 - 旧 id 用 `GET /api/catalog/entities/:id/resolve` 跟随到保留实体
 - 不带 `target_id` 为退役：状态置 `deleted`
 - `edit_note` 与 `sources` 为可选补充，不因缺来源而拒绝；版本和生命周期权限仍须满足
